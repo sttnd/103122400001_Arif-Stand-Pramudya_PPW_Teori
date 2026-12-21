@@ -57,7 +57,7 @@ export function DeleteConfirmDialog({
       <div className="dialog-actions">
         <button
           type="button"
-          className="btn btn-secondary"
+          className="btn btn-soft"
           autoFocus
           onClick={handleClose}
           disabled={submitting}

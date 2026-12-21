@@ -81,9 +81,11 @@ export function ExpenseTable({
               <td>
                 <span className="badge">{item.category}</span>
               </td>
-              <td>{dateFormatter.format(new Date(`${item.date}T00:00:00`))}</td>
+              <td className="date-cell">
+                {dateFormatter.format(new Date(`${item.date}T00:00:00`))}
+              </td>
               <td className="amount-cell">{formatRupiah(item.amount)}</td>
-              <td>{item.notes || '—'}</td>
+              <td className="notes-cell">{item.notes || '—'}</td>
               <td>
                 <div className="row-actions">
                   <button
@@ -95,7 +97,7 @@ export function ExpenseTable({
                   </button>
                   <button
                     type="button"
-                    className="btn btn-danger btn-sm"
+                    className="btn btn-danger-soft btn-sm"
                     onClick={() => onDelete(item)}
                   >
                     Hapus

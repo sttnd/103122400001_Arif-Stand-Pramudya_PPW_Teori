@@ -1,12 +1,26 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { ApiError, api } from './api';
+import { AiExpenseAssistant } from './components/AiExpenseAssistant';
 import { AuthForm } from './components/AuthForm';
 import { DeleteConfirmDialog } from './components/DeleteConfirmDialog';
 import { ExpenseDialog } from './components/ExpenseDialog';
 import { ExpenseTable, formatRupiah } from './components/ExpenseTable';
+import {
+  ChartIcon,
+  MoonIcon,
+  PlusIcon,
+  ReceiptIcon,
+  SearchIcon,
+  ShieldCheckIcon,
+  ShieldIcon,
+  SunIcon,
+  TagIcon,
+  WalletIcon,
+} from './components/Icons';
 import { SecurityInspector } from './components/SecurityInspector';
 import {
   EXPENSE_CATEGORIES,
+  type AiParseExpenseResponse,
   type AuthResponse,
   type Expense,
   type ExpensePayload,
@@ -15,8 +29,23 @@ import {
 
 const TOKEN_STORAGE_KEY = 'catatan_pengeluaran_token';
 const USER_STORAGE_KEY = 'catatan_pengeluaran_user';
+const THEME_STORAGE_KEY = 'catatan_pengeluaran_theme';
+
+function getInitialTheme(): 'light' | 'dark' {
+  const saved = localStorage.getItem(THEME_STORAGE_KEY);
+  if (saved === 'light' || saved === 'dark') return saved;
+  return window.matchMedia('(prefers-color-scheme: dark)').matches
+    ? 'dark'
+    : 'light';
+}
+
+const monthYearFormatter = new Intl.DateTimeFormat('id-ID', {
+  month: 'long',
+  year: 'numeric',
+});
 
 export function App() {
+  const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme);
   const [token, setToken] = useState<string | null>(() =>
     sessionStorage.getItem(TOKEN_STORAGE_KEY),
   );
@@ -44,14 +73,26 @@ export function App() {
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [aiDraft, setAiDraft] = useState<AiParseExpenseResponse | null>(null);
   const [dialogSubmitting, setDialogSubmitting] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
 
   const [deletingExpense, setDeletingExpense] = useState<Expense | null>(null);
   const [deleteSubmitting, setDeleteSubmitting] = useState(false);
 
+  const [securityLabOpen, setSecurityLabOpen] = useState(false);
+
   const searchId = useId();
   const categoryFilterId = useId();
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  }, [theme]);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   const handleLogout = useCallback((notice?: string) => {
     sessionStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -62,6 +103,7 @@ export function App() {
     setTotalAmount(0);
     setCount(0);
     setByCategory({});
+    setSecurityLabOpen(false);
     setAuthNotice(notice ?? null);
   }, []);
 
@@ -89,7 +131,9 @@ export function App() {
       setByCategory(data.summary.byCategory);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
-        handleLogout('Sesi Anda telah berakhir atau token tidak valid. Silakan login kembali.');
+        handleLogout(
+          'Sesi Anda telah berakhir atau token tidak valid. Silakan login kembali.',
+        );
         return;
       }
       setErrorMessage(
@@ -113,14 +157,33 @@ export function App() {
     return entries[0];
   }, [byCategory]);
 
+  const topCategoryShare = useMemo(() => {
+    if (!topCategory || totalAmount <= 0) return 0;
+    return Math.min(100, Math.round((topCategory[1] / totalAmount) * 100));
+  }, [topCategory, totalAmount]);
+
+  const currentMonthLabel = useMemo(
+    () => monthYearFormatter.format(new Date()),
+    [],
+  );
+
   const openCreateDialog = () => {
     setEditingExpense(null);
+    setAiDraft(null);
+    setDialogError(null);
+    setDialogOpen(true);
+  };
+
+  const openAiDraftDialog = (result: AiParseExpenseResponse) => {
+    setEditingExpense(null);
+    setAiDraft(result);
     setDialogError(null);
     setDialogOpen(true);
   };
 
   const openEditDialog = (expense: Expense) => {
     setEditingExpense(expense);
+    setAiDraft(null);
     setDialogError(null);
     setDialogOpen(true);
   };
@@ -139,11 +202,14 @@ export function App() {
       }
       setDialogOpen(false);
       setEditingExpense(null);
+      setAiDraft(null);
       await fetchExpenses();
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         setDialogOpen(false);
-        handleLogout('Token tidak valid atau kedaluwarsa. Silakan login kembali.');
+        handleLogout(
+          'Token tidak valid atau kedaluwarsa. Silakan login kembali.',
+        );
         return;
       }
       setDialogError(
@@ -165,7 +231,9 @@ export function App() {
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         setDeletingExpense(null);
-        handleLogout('Token tidak valid atau kedaluwarsa. Silakan login kembali.');
+        handleLogout(
+          'Token tidak valid atau kedaluwarsa. Silakan login kembali.',
+        );
         return;
       }
       setErrorMessage(
@@ -177,75 +245,208 @@ export function App() {
     }
   };
 
+  const isAuthenticated = Boolean(token && user);
+
   return (
     <div className="app-shell">
-      <header className="topbar">
-        <div className="brand">
-          <div className="brand-mark" aria-hidden="true">
-            Rp
+      <div className="topbar-wrap">
+        <header className="topbar">
+          <div className="brand">
+            <div className="brand-mark" aria-hidden="true">
+              Rp
+            </div>
+            <div>
+              <p className="brand-title">CatatUang</p>
+              <p className="brand-subtitle">
+                Catatan Pengeluaran Pribadi — Dilindungi JWT Auth
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="brand-title">CatatUang</p>
-            <p className="brand-subtitle">
-              Catatan Pengeluaran Pribadi — Dilindungi JWT Auth
-            </p>
-          </div>
-        </div>
 
-        {user && token && (
-          <div className="user-bar">
-            <span className="user-pill">
-              <strong>{user.name}</strong> ({user.email})
-            </span>
+          <div className="topbar-actions">
             <button
               type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => handleLogout()}
+              className="icon-circle-btn"
+              onClick={toggleTheme}
+              aria-label={
+                theme === 'dark'
+                  ? 'Aktifkan mode terang'
+                  : 'Aktifkan mode gelap'
+              }
+              title={theme === 'dark' ? 'Mode terang' : 'Mode gelap'}
             >
-              Keluar
+              {theme === 'dark' ? (
+                <SunIcon size={16} />
+              ) : (
+                <MoonIcon size={16} />
+              )}
             </button>
-          </div>
-        )}
-      </header>
 
-      <main>
-        {!token || !user ? (
+            {isAuthenticated && user && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => setSecurityLabOpen(true)}
+                >
+                  <ShieldIcon size={15} />
+                  Lab Keamanan
+                </button>
+                <span className="user-pill">
+                  <ShieldCheckIcon size={15} />
+                  <span>
+                    <strong>{user.name}</strong> ({user.email})
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-soft btn-sm"
+                  onClick={() => handleLogout()}
+                >
+                  Keluar
+                </button>
+              </>
+            )}
+          </div>
+        </header>
+      </div>
+
+      <main className={`app-main ${!isAuthenticated ? 'app-main--auth' : ''}`}>
+        {!isAuthenticated || !user || !token ? (
           <AuthForm
             initialNotice={authNotice}
             onAuthenticated={handleAuthenticated}
           />
         ) : (
           <>
-            <section
-              className="summary-grid"
-              aria-label="Ringkasan pengeluaran"
-            >
-              <article className="stat-card">
-                <p className="stat-label">Total Pengeluaran</p>
-                <p className="stat-value">{formatRupiah(totalAmount)}</p>
-              </article>
-              <article className="stat-card">
-                <p className="stat-label">Jumlah Transaksi</p>
-                <p className="stat-value">{count}</p>
-              </article>
-              <article className="stat-card">
-                <p className="stat-label">Rata-rata per Transaksi</p>
-                <p className="stat-value">
-                  {count > 0 ? formatRupiah(Math.round(totalAmount / count)) : 'Rp 0'}
+            <div className="page-hero">
+              <div>
+                <span className="status-chip">
+                  {currentMonthLabel} • Ringkasan Aktif
+                </span>
+                <h1 className="page-title">Ringkasan Pengeluaran</h1>
+                <p className="page-subtitle">
+                  Pantau arus kas harian Anda dengan tenang, cepat, dan
+                  terstruktur.
                 </p>
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={openCreateDialog}
+              >
+                <PlusIcon size={16} />
+                Catat Pengeluaran
+              </button>
+            </div>
+
+            <section className="bento-grid" aria-label="Ringkasan pengeluaran">
+              <article className="hero-stat-card">
+                <div className="hero-stat-top">
+                  <div>
+                    <p className="hero-stat-label">Total Pengeluaran</p>
+                    <p className="hero-stat-value">
+                      {formatRupiah(totalAmount)}
+                    </p>
+                  </div>
+                  <div className="hero-icon-box">
+                    <WalletIcon size={22} />
+                  </div>
+                </div>
+
+                <div className="hero-stat-bottom">
+                  <div className="hero-progress-meta">
+                    <span>Distribusi Kategori</span>
+                    <span>
+                      {topCategory
+                        ? `${topCategoryShare}% ${topCategory[0]}`
+                        : '0% Tercatat'}
+                    </span>
+                  </div>
+                  <div
+                    className="hero-progress-track"
+                    role="progressbar"
+                    aria-label="Porsi kategori terbesar"
+                    aria-valuenow={topCategoryShare}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                  >
+                    <div
+                      className="hero-progress-fill"
+                      style={{ width: `${topCategoryShare}%` }}
+                    />
+                  </div>
+                  <div className="hero-footer-row">
+                    <span>Akun: {user.email}</span>
+                    <span className="hero-jwt-status">
+                      <ShieldCheckIcon size={14} />
+                      JWT Aktif
+                    </span>
+                  </div>
+                </div>
               </article>
-              <article className="stat-card">
-                <p className="stat-label">Kategori Terbesar</p>
-                <p className="stat-value" style={{ fontSize: '1.15rem' }}>
-                  {topCategory
-                    ? `${topCategory[0]} (${formatRupiah(topCategory[1])})`
-                    : '—'}
-                </p>
-              </article>
+
+              <div className="bento-right">
+                <div className="bento-right-top">
+                  <article className="mini-stat-card">
+                    <div className="mini-stat-head">
+                      <p className="stat-label">Jumlah Transaksi</p>
+                      <span className="stat-icon-badge">
+                        <ReceiptIcon size={17} />
+                      </span>
+                    </div>
+                    <div>
+                      <p className="stat-value">{count}</p>
+                      <p className="stat-caption">Tercatat terverifikasi</p>
+                    </div>
+                  </article>
+
+                  <article className="mini-stat-card">
+                    <div className="mini-stat-head">
+                      <p className="stat-label">Rata-rata per Transaksi</p>
+                      <span className="stat-icon-badge">
+                        <ChartIcon size={17} />
+                      </span>
+                    </div>
+                    <div>
+                      <p className="stat-value">
+                        {count > 0
+                          ? formatRupiah(Math.round(totalAmount / count))
+                          : 'Rp 0'}
+                      </p>
+                      <p className="stat-caption">Estimasi per catatan</p>
+                    </div>
+                  </article>
+                </div>
+
+                <article className="wide-stat-card">
+                  <div className="wide-stat-left">
+                    <span className="wide-icon-badge">
+                      <TagIcon size={20} />
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <p className="stat-label">Kategori Terbesar</p>
+                      <p className="wide-stat-title">
+                        {topCategory ? topCategory[0] : 'Belum ada data'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="wide-stat-right">
+                    <p className="wide-stat-amount">
+                      {topCategory ? formatRupiah(topCategory[1]) : 'Rp 0'}
+                    </p>
+                    <p className="stat-caption">Porsi dominan</p>
+                  </div>
+                </article>
+              </div>
             </section>
 
             {statusMessage && (
-              <div className="alert alert-success" role="status" aria-live="polite">
+              <div
+                className="alert alert-success"
+                role="status"
+                aria-live="polite"
+              >
                 {statusMessage}
               </div>
             )}
@@ -256,8 +457,14 @@ export function App() {
               </div>
             )}
 
-            <section className="toolbar" aria-label="Filter dan aksi pengeluaran">
-              <search style={{ flex: '1 1 500px' }}>
+            <AiExpenseAssistant
+              token={token}
+              onDraftReady={openAiDraftDialog}
+              onUnauthorized={handleLogout}
+            />
+
+            <section className="toolbar" aria-label="Filter pengeluaran">
+              <search>
                 <form
                   className="filter-form"
                   onSubmit={(e) => {
@@ -267,18 +474,24 @@ export function App() {
                 >
                   <div className="filter-field">
                     <label htmlFor={searchId}>Cari pengeluaran</label>
-                    <input
-                      id={searchId}
-                      name="search"
-                      type="search"
-                      autoCorrect="off"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      placeholder="Judul atau catatan..."
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                    />
+                    <div className="search-input-wrap">
+                      <span className="search-input-icon">
+                        <SearchIcon size={16} />
+                      </span>
+                      <input
+                        id={searchId}
+                        name="search"
+                        type="search"
+                        autoCorrect="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        placeholder="Judul atau catatan..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                      />
+                    </div>
                   </div>
+
                   <div className="filter-field">
                     <label htmlFor={categoryFilterId}>Filter kategori</label>
                     <select
@@ -295,19 +508,15 @@ export function App() {
                       ))}
                     </select>
                   </div>
-                  <button type="submit" className="btn btn-secondary">
+
+                  <button
+                    type="submit"
+                    className="btn btn-secondary filter-submit-btn"
+                  >
                     Cari
                   </button>
                 </form>
               </search>
-
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={openCreateDialog}
-              >
-                + Catat Pengeluaran
-              </button>
             </section>
 
             <ExpenseTable
@@ -317,16 +526,24 @@ export function App() {
               onDelete={(item) => setDeletingExpense(item)}
             />
 
-            <SecurityInspector token={token} />
+            <SecurityInspector
+              open={securityLabOpen}
+              token={token}
+              onClose={() => setSecurityLabOpen(false)}
+            />
 
             <ExpenseDialog
               open={dialogOpen}
               editingExpense={editingExpense}
+              aiDraft={aiDraft}
               submitting={dialogSubmitting}
               errorMessage={dialogError}
+              theme={theme}
+              onToggleTheme={toggleTheme}
               onClose={() => {
                 setDialogOpen(false);
                 setEditingExpense(null);
+                setAiDraft(null);
               }}
               onSubmit={handleSaveExpense}
             />

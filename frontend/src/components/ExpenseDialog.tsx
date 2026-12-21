@@ -1,16 +1,21 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import {
   EXPENSE_CATEGORIES,
+  type AiParseExpenseResponse,
   type Expense,
   type ExpenseCategory,
   type ExpensePayload,
 } from '../types';
+import { MoonIcon, SparklesIcon, SunIcon } from './Icons';
 
 interface ExpenseDialogProps {
   open: boolean;
   editingExpense: Expense | null;
+  aiDraft?: AiParseExpenseResponse | null;
   submitting: boolean;
   errorMessage: string | null;
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
   onClose: () => void;
   onSubmit: (payload: ExpensePayload) => Promise<void>;
 }
@@ -24,13 +29,17 @@ function getTodayDateString(): string {
 export function ExpenseDialog({
   open,
   editingExpense,
+  aiDraft,
   submitting,
   errorMessage,
+  theme,
+  onToggleTheme,
   onClose,
   onSubmit,
 }: ExpenseDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleInputRef = useRef<HTMLInputElement>(null);
+  const amountInputRef = useRef<HTMLInputElement>(null);
 
   const [title, setTitle] = useState('');
   const [amount, setAmount] = useState('');
@@ -57,6 +66,14 @@ export function ExpenseDialog({
         setCategory(editingExpense.category);
         setDate(editingExpense.date);
         setNotes(editingExpense.notes ?? '');
+      } else if (aiDraft) {
+        setTitle(aiDraft.draft.title);
+        setAmount(
+          aiDraft.draft.amount !== null ? String(aiDraft.draft.amount) : '',
+        );
+        setCategory(aiDraft.draft.category);
+        setDate(aiDraft.draft.date);
+        setNotes(aiDraft.draft.notes);
       } else {
         setTitle('');
         setAmount('');
@@ -69,10 +86,13 @@ export function ExpenseDialog({
       if (!dialog.open) {
         dialog.showModal();
       }
+      if (aiDraft && aiDraft.draft.amount === null) {
+        amountInputRef.current?.focus();
+      }
     } else if (dialog.open) {
       dialog.close();
     }
-  }, [open, editingExpense]);
+  }, [open, editingExpense, aiDraft]);
 
   // Fallback light dismiss untuk browser yang belum mendukung <dialog closedby="any">
   useEffect(() => {
@@ -126,6 +146,7 @@ export function ExpenseDialog({
     }
     if (!Number.isInteger(parsedAmount) || parsedAmount < 1) {
       setValidationError('Nominal harus berupa bilangan bulat minimal Rp 1.');
+      amountInputRef.current?.focus();
       return;
     }
     if (!date) {
@@ -153,19 +174,61 @@ export function ExpenseDialog({
         <h1 id={headingId}>
           {editingExpense ? 'Edit Pengeluaran' : 'Catat Pengeluaran Baru'}
         </h1>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
-          onClick={handleClose}
-          aria-label="Tutup dialog"
-        >
-          Tutup
-        </button>
+        <div className="dialog-header-actions">
+          <button
+            type="button"
+            className="icon-circle-btn"
+            onClick={onToggleTheme}
+            aria-label={
+              theme === 'dark'
+                ? 'Aktifkan mode terang'
+                : 'Aktifkan mode gelap'
+            }
+            title={theme === 'dark' ? 'Mode terang' : 'Mode gelap'}
+          >
+            {theme === 'dark' ? <SunIcon size={16} /> : <MoonIcon size={16} />}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={handleClose}
+            aria-label="Tutup dialog"
+          >
+            Tutup
+          </button>
+        </div>
       </div>
 
       {(validationError || errorMessage) && (
         <div className="alert alert-error" role="alert">
           {validationError || errorMessage}
+        </div>
+      )}
+
+      {!editingExpense && aiDraft && (
+        <div
+          className={`alert ${aiDraft.meta.usedFallback ? 'alert-warn' : 'alert-draft'}`}
+          role="status"
+          aria-live="polite"
+        >
+          <SparklesIcon size={18} />
+          <div>
+            <p style={{ margin: '0 0 0.2rem', fontWeight: 700, fontSize: '0.86rem' }}>
+              Draf dari {aiDraft.meta.provider.toUpperCase()} AI (
+              {aiDraft.meta.model}) — Belum disimpan ke database
+            </p>
+            <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+              Periksa dan ubah kolom bila perlu sebelum menekan{' '}
+              <strong style={{ color: 'var(--text)' }}>Simpan Pengeluaran</strong>.
+            </p>
+            {aiDraft.meta.warnings.length > 0 && (
+              <ul className="ai-warning-list">
+                {aiDraft.meta.warnings.map((warning) => (
+                  <li key={warning}>{warning}</li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
       )}
 
@@ -194,6 +257,7 @@ export function ExpenseDialog({
             Nominal (Rp) <span aria-hidden="true">*</span>
           </label>
           <input
+            ref={amountInputRef}
             id={amountId}
             name="amount"
             type="text"
@@ -208,36 +272,38 @@ export function ExpenseDialog({
           <span className="hint">Masukkan angka bulat tanpa titik atau koma.</span>
         </div>
 
-        <div className="form-group">
-          <label htmlFor={categoryId}>
-            Kategori <span aria-hidden="true">*</span>
-          </label>
-          <select
-            id={categoryId}
-            name="category"
-            value={category}
-            onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
-          >
-            {EXPENSE_CATEGORIES.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
-              </option>
-            ))}
-          </select>
-        </div>
+        <div className="form-row-2">
+          <div className="form-group">
+            <label htmlFor={categoryId}>
+              Kategori <span aria-hidden="true">*</span>
+            </label>
+            <select
+              id={categoryId}
+              name="category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
+            >
+              {EXPENSE_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </div>
 
-        <div className="form-group">
-          <label htmlFor={dateId}>
-            Tanggal <span aria-hidden="true">*</span>
-          </label>
-          <input
-            id={dateId}
-            name="date"
-            type="date"
-            required
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-          />
+          <div className="form-group">
+            <label htmlFor={dateId}>
+              Tanggal <span aria-hidden="true">*</span>
+            </label>
+            <input
+              id={dateId}
+              name="date"
+              type="date"
+              required
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+            />
+          </div>
         </div>
 
         <div className="form-group">
@@ -255,7 +321,7 @@ export function ExpenseDialog({
         <div className="dialog-actions">
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-soft"
             onClick={handleClose}
           >
             Batal

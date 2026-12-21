@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { ApiError, api } from '../api';
 import type { AuthResponse } from '../types';
+import { LockIcon, ShieldCheckIcon, SparklesIcon } from './Icons';
 
 interface AuthFormProps {
   initialNotice?: string | null;
@@ -108,176 +109,216 @@ export function AuthForm({ initialNotice, onAuthenticated }: AuthFormProps) {
   };
 
   return (
-    <section className="auth-wrapper card" aria-labelledby={headingId}>
-      <div className="tabs" role="tablist" aria-label="Pilih mode autentikasi">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'login'}
-          className="tab-btn"
-          onClick={() => switchMode('login')}
-        >
-          Masuk
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mode === 'register'}
-          className="tab-btn"
-          onClick={() => switchMode('register')}
-        >
-          Daftar Akun
-        </button>
-      </div>
-
-      <h1 id={headingId} style={{ marginTop: 0, fontSize: '1.35rem' }}>
-        {mode === 'login' ? 'Masuk ke CatatUang' : 'Buat Akun CatatUang'}
-      </h1>
-
-      {initialNotice && (
-        <div className="alert alert-warn" role="status">
-          {initialNotice}
+    <div className="auth-split">
+      <aside className="auth-showcase" aria-label="Keunggulan CatatUang">
+        <div>
+          <span className="showcase-badge">Keamanan &amp; AI Terintegrasi</span>
+          <h2 className="showcase-title">
+            Catat pengeluaran dalam hitungan detik.
+          </h2>
+          <p className="showcase-copy">
+            Tulis pengeluaran dengan bahasa sehari-hari, biarkan Gemini AI
+            menyiapkan drafnya, dan simpan dengan perlindungan sesi JWT Auth.
+          </p>
         </div>
-      )}
 
-      {serverError && (
-        <div
-          className={`alert ${isRateLimited ? 'alert-warn' : 'alert-error'}`}
-          role="alert"
-        >
-          {serverError}
+        <ul className="showcase-features">
+          <li>
+            <SparklesIcon size={17} />
+            <span>Draf Otomatis Human-in-the-loop</span>
+          </li>
+          <li>
+            <ShieldCheckIcon size={17} />
+            <span>Autentikasi JWT HS256 Terenkripsi</span>
+          </li>
+          <li>
+            <LockIcon size={17} />
+            <span>Proteksi Rate-Limit Anti Brute-Force</span>
+          </li>
+        </ul>
+      </aside>
+
+      <section className="card auth-card" aria-labelledby={headingId}>
+        <div className="tabs" role="tablist" aria-label="Pilih mode autentikasi">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'login'}
+            className="tab-btn"
+            onClick={() => switchMode('login')}
+          >
+            Masuk
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === 'register'}
+            className="tab-btn"
+            onClick={() => switchMode('register')}
+          >
+            Daftar Akun
+          </button>
         </div>
-      )}
 
-      <form onSubmit={handleSubmit} aria-labelledby={headingId} noValidate>
-        {mode === 'register' && (
-          <div className="form-group">
-            <label htmlFor={nameId}>
-              Nama Lengkap <span aria-hidden="true">*</span>
-            </label>
-            <input
-              ref={nameRef}
-              id={nameId}
-              name="name"
-              type="text"
-              autoComplete="name"
-              enterKeyHint="next"
-              required
-              maxLength={100}
-              value={name}
-              aria-invalid={nameError ? 'true' : undefined}
-              aria-describedby={nameError ? `${nameId}-err` : undefined}
-              onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
-              onChange={(e) => {
-                setName(e.target.value);
-                if (touched.name) setTouched((prev) => ({ ...prev, name: false }));
-              }}
-            />
-            {nameError && (
-              <span id={`${nameId}-err`} className="field-error">
-                {nameError}
-              </span>
-            )}
+        <h1 id={headingId} className="auth-heading">
+          {mode === 'login' ? 'Masuk ke CatatUang' : 'Buat Akun CatatUang'}
+        </h1>
+        <p className="auth-subheading">
+          {mode === 'login'
+            ? 'Masukkan email dan kata sandi akun Anda untuk melanjutkan.'
+            : 'Lengkapi data diri singkat untuk mulai mencatat pengeluaran.'}
+        </p>
+
+        {initialNotice && (
+          <div className="alert alert-warn" role="status">
+            {initialNotice}
           </div>
         )}
 
-        <div className="form-group">
-          <label htmlFor={emailId}>
-            Email <span aria-hidden="true">*</span>
-          </label>
-          <input
-            ref={emailRef}
-            id={emailId}
-            name="email"
-            type="email"
-            autoComplete={mode === 'login' ? 'username' : 'email'}
-            autoCorrect="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            enterKeyHint="next"
-            required
-            value={email}
-            aria-invalid={emailError ? 'true' : undefined}
-            aria-describedby={emailError ? `${emailId}-err` : undefined}
-            onBlur={() => setTouched((prev) => ({ ...prev, email: true }))}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              if (touched.email) setTouched((prev) => ({ ...prev, email: false }));
-            }}
-          />
-          {emailError && (
-            <span id={`${emailId}-err`} className="field-error">
-              {emailError}
-            </span>
-          )}
-        </div>
+        {serverError && (
+          <div
+            className={`alert ${isRateLimited ? 'alert-warn' : 'alert-error'}`}
+            role="alert"
+          >
+            {serverError}
+          </div>
+        )}
 
-        <div className="form-group">
-          <label htmlFor={passwordId}>
-            Password <span aria-hidden="true">*</span>
-          </label>
-          <div className="password-wrap">
+        <form onSubmit={handleSubmit} aria-labelledby={headingId} noValidate>
+          {mode === 'register' && (
+            <div className="form-group">
+              <label htmlFor={nameId}>
+                Nama Lengkap <span aria-hidden="true">*</span>
+              </label>
+              <input
+                ref={nameRef}
+                id={nameId}
+                name="name"
+                type="text"
+                autoComplete="name"
+                enterKeyHint="next"
+                required
+                maxLength={100}
+                placeholder="Contoh: Arif Rahman"
+                value={name}
+                aria-invalid={nameError ? 'true' : undefined}
+                aria-describedby={nameError ? `${nameId}-err` : undefined}
+                onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  if (touched.name)
+                    setTouched((prev) => ({ ...prev, name: false }));
+                }}
+              />
+              {nameError && (
+                <span id={`${nameId}-err`} className="field-error">
+                  {nameError}
+                </span>
+              )}
+            </div>
+          )}
+
+          <div className="form-group">
+            <label htmlFor={emailId}>
+              Email <span aria-hidden="true">*</span>
+            </label>
             <input
-              ref={passwordRef}
-              id={passwordId}
-              name="password"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete={
-                mode === 'login' ? 'current-password' : 'new-password'
-              }
-              enterKeyHint="done"
+              ref={emailRef}
+              id={emailId}
+              name="email"
+              type="email"
+              autoComplete={mode === 'login' ? 'username' : 'email'}
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              enterKeyHint="next"
               required
-              minLength={mode === 'register' ? 8 : 1}
-              value={password}
-              aria-invalid={passwordError ? 'true' : undefined}
-              aria-describedby={
-                passwordError ? `${passwordId}-err` : passwordHintId
-              }
-              onBlur={() => setTouched((prev) => ({ ...prev, password: true }))}
+              placeholder="nama@email.com"
+              value={email}
+              aria-invalid={emailError ? 'true' : undefined}
+              aria-describedby={emailError ? `${emailId}-err` : undefined}
+              onBlur={() => setTouched((prev) => ({ ...prev, email: true }))}
               onChange={(e) => {
-                setPassword(e.target.value);
-                if (touched.password) {
-                  setTouched((prev) => ({ ...prev, password: false }));
-                }
+                setEmail(e.target.value);
+                if (touched.email)
+                  setTouched((prev) => ({ ...prev, email: false }));
               }}
             />
-            <button
-              type="button"
-              className="toggle-password-btn"
-              aria-pressed={showPassword}
-              aria-describedby={toggleWarningId}
-              onClick={() => setShowPassword((prev) => !prev)}
-            >
-              {showPassword ? 'Sembunyi' : 'Lihat'}
-            </button>
+            {emailError && (
+              <span id={`${emailId}-err`} className="field-error">
+                {emailError}
+              </span>
+            )}
           </div>
-          <span id={toggleWarningId} className="visually-hidden">
-            Perhatian: tombol ini menampilkan password di layar.
-          </span>
-          <span id={passwordHintId} className="hint">
-            {mode === 'register'
-              ? 'Minimal 8 karakter (disimpan aman dengan bcrypt).'
-              : 'Maksimal 5 percobaan per menit untuk mencegah brute-force.'}
-          </span>
-          {passwordError && (
-            <span id={`${passwordId}-err`} className="field-error">
-              {passwordError}
-            </span>
-          )}
-        </div>
 
-        <button
-          type="submit"
-          className="btn btn-primary btn-block"
-          disabled={submitting}
-        >
-          {submitting
-            ? 'Memproses...'
-            : mode === 'login'
-              ? 'Masuk ke Akun'
-              : 'Daftar Akun'}
-        </button>
-      </form>
-    </section>
+          <div className="form-group">
+            <label htmlFor={passwordId}>
+              Password <span aria-hidden="true">*</span>
+            </label>
+            <div className="password-wrap">
+              <input
+                ref={passwordRef}
+                id={passwordId}
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete={
+                  mode === 'login' ? 'current-password' : 'new-password'
+                }
+                enterKeyHint="done"
+                required
+                minLength={mode === 'register' ? 8 : 1}
+                placeholder="••••••••"
+                value={password}
+                aria-invalid={passwordError ? 'true' : undefined}
+                aria-describedby={
+                  passwordError ? `${passwordId}-err` : passwordHintId
+                }
+                onBlur={() => setTouched((prev) => ({ ...prev, password: true }))}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (touched.password) {
+                    setTouched((prev) => ({ ...prev, password: false }));
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="toggle-password-btn"
+                aria-pressed={showPassword}
+                aria-describedby={toggleWarningId}
+                onClick={() => setShowPassword((prev) => !prev)}
+              >
+                {showPassword ? 'Sembunyi' : 'Lihat'}
+              </button>
+            </div>
+            <span id={toggleWarningId} className="visually-hidden">
+              Perhatian: tombol ini menampilkan password di layar.
+            </span>
+            <span id={passwordHintId} className="hint">
+              {mode === 'register'
+                ? 'Minimal 8 karakter (disimpan aman dengan bcrypt).'
+                : 'Maksimal 5 percobaan per menit untuk mencegah brute-force.'}
+            </span>
+            {passwordError && (
+              <span id={`${passwordId}-err`} className="field-error">
+                {passwordError}
+              </span>
+            )}
+          </div>
+
+          <button
+            type="submit"
+            className="btn btn-primary btn-block"
+            disabled={submitting}
+          >
+            {submitting
+              ? 'Memproses...'
+              : mode === 'login'
+                ? 'Masuk ke Akun'
+                : 'Daftar Akun'}
+          </button>
+        </form>
+      </section>
+    </div>
   );
 }

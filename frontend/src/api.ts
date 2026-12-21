@@ -1,4 +1,5 @@
 import type {
+  AiParseExpenseResponse,
   AuthResponse,
   Expense,
   ExpenseListResponse,
@@ -119,6 +120,41 @@ export const api = {
       { method: 'DELETE' },
       token,
     );
+  },
+
+  parseExpenseWithAi(token: string, text: string) {
+    return request<AiParseExpenseResponse>(
+      '/ai/parse-expense',
+      {
+        method: 'POST',
+        body: JSON.stringify({ text }),
+      },
+      token,
+    );
+  },
+
+  async probeAiEndpoint(token?: string | null): Promise<SecurityCheckResult> {
+    const headers = new Headers({ 'Content-Type': 'application/json' });
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+    const response = await fetch(`${API_BASE_URL}/ai/parse-expense`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ text: 'Beli kopi susu 25000' }),
+    });
+    const body = await response.json().catch(() => null);
+    const collectedHeaders: Record<string, string> = {};
+    response.headers.forEach((value, key) => {
+      collectedHeaders[key] = value;
+    });
+    return {
+      endpoint: `${API_BASE_URL}/ai/parse-expense`,
+      status: response.status,
+      ok: response.ok,
+      headers: collectedHeaders,
+      body,
+    };
   },
 
   async probePrivateEndpoint(token?: string | null): Promise<SecurityCheckResult> {
