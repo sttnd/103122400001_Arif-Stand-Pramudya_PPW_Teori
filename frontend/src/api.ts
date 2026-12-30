@@ -7,9 +7,13 @@ import type {
   SecurityCheckResult,
 } from './types';
 
+const configuredApiBaseUrl = import.meta.env.VITE_API_URL?.trim();
+if (import.meta.env.PROD && !configuredApiBaseUrl) {
+  throw new Error('VITE_API_URL must be set for production builds.');
+}
+
 const API_BASE_URL =
-  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ||
-  'http://localhost:3000/api';
+  configuredApiBaseUrl?.replace(/\/$/, '') || 'http://localhost:3000/api';
 
 export class ApiError extends Error {
   status: number;

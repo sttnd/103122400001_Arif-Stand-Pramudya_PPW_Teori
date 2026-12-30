@@ -25,10 +25,10 @@ async function bootstrap() {
   );
 
   // CORS ketat hanya untuk origin frontend yang diizinkan
-  const corsOrigin = configService.get<string>(
-    'CORS_ORIGIN',
-    'http://localhost:5173',
-  );
+  const corsOrigin =
+    configService.get<string>('NODE_ENV') === 'production'
+      ? configService.getOrThrow<string>('CORS_ORIGIN')
+      : configService.get<string>('CORS_ORIGIN', 'http://localhost:5173');
   app.enableCors({
     origin: corsOrigin.split(',').map((o) => o.trim()),
     methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],

@@ -7,6 +7,7 @@ import { AiModule } from './ai/ai.module';
 import { AuthModule } from './auth/auth.module';
 import { Expense } from './expenses/expense.entity';
 import { ExpensesModule } from './expenses/expenses.module';
+import { InitialSchema1710000000000 } from './migrations/1710000000000-InitialSchema';
 import { User } from './users/user.entity';
 import { UsersModule } from './users/users.module';
 
@@ -27,16 +28,22 @@ import { UsersModule } from './users/users.module';
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        type: 'postgres',
-        host: config.get<string>('DB_HOST', 'localhost'),
-        port: Number(config.get<string>('DB_PORT', '5432')),
-        username: config.get<string>('DB_USER', 'postgres'),
-        password: config.get<string>('DB_PASSWORD', 'postgrespassword'),
-        database: config.get<string>('DB_NAME', 'catatan_pengeluaran'),
-        entities: [User, Expense],
-        synchronize: config.get<string>('NODE_ENV') !== 'production',
-      }),
+      useFactory: (config: ConfigService) => {
+        const isProduction = config.get<string>('NODE_ENV') === 'production';
+
+        return {
+          type: 'postgres' as const,
+          host: config.getOrThrow<string>('DB_HOST'),
+          port: Number(config.get<string>('DB_PORT', '5432')),
+          username: config.getOrThrow<string>('DB_USER'),
+          password: config.getOrThrow<string>('DB_PASSWORD'),
+          database: config.getOrThrow<string>('DB_NAME'),
+          entities: [User, Expense],
+          migrations: [InitialSchema1710000000000],
+          migrationsRun: isProduction,
+          synchronize: !isProduction,
+        };
+      },
     }),
     UsersModule,
     AuthModule,
